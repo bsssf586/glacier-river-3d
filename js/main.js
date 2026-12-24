@@ -32,13 +32,24 @@ function catmull(p0, p1, p2, p3, t) {
   return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
 }
 
-function loadImage(src) {
-  return new Promise((resolve, reject) => {
+async function loadImage(src) {
+  let lastErr = null;
+  for (let attempt = 0; attempt < 5; attempt++) {
     const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('图像加载失败: ' + src));
-    img.src = src;
-  });
+    try {
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => { img.onload = img.onerror = null; reject(new Error('图像加载超时: ' + src)); }, 45000);
+        img.onload = () => { clearTimeout(timer); resolve(); };
+        img.onerror = () => { clearTimeout(timer); reject(new Error('图像加载失败: ' + src)); };
+        img.src = attempt === 0 ? src : src + (src.includes('?') ? '&' : '?') + 'r=' + attempt;
+      });
+      return img;
+    } catch (e) {
+      lastErr = e;
+      if (attempt < 4) await new Promise(r => setTimeout(r, 700 * (attempt + 1)));
+    }
+  }
+  throw lastErr;
 }
 
 async function boot() {
