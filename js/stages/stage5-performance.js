@@ -312,6 +312,7 @@ export async function mount(ctx) {
       `当前画质：<b style="color:#7dd3fc">${qualityMode === 'auto' ? '自动（' + t.label + '）' : t.label}</b>` +
       ` · 像素比 ${dpr} · 地形三角面 ${(lodTris / 10000).toFixed(1)} 万<br/>` +
       `阴影贴图：${sh ? t.mapSize + '² PCF 软阴影' : '已关闭'} · 植被/冰碛实例保留 ${Math.round(t.veg * 100)}% / ${Math.round(t.mor * 100)}%`;
+    renderHud();
   }
 
   sec.addEventListener('click', e => {
@@ -333,23 +334,25 @@ export async function mount(ctx) {
   });
 
   // Sync sky dome to camera & update HUD on tick
-  let hudAccum = 0;
-  ctx.onTick((dt) => {
+  let lastHudMs = 0;
+  const renderHud = () => {
+    if (perfHud && !perfHud.hidden) {
+      const fps = window.__APP__ ? Math.round(window.__APP__.fps) : 60;
+      const info = renderer.info.render;
+      const tk = activeTierKey();
+      perfHud.innerHTML =
+        `<span>FPS <b>${fps}</b></span>` +
+        `<span>绘制 <b>${info.calls}</b></span>` +
+        `<span>面片 <b>${(info.triangles / 10000).toFixed(1)}万</b></span>` +
+        `<span>DPR <b>${renderer.getPixelRatio().toFixed(2)}</b></span>` +
+        `<span>档位 <b>${qualityMode === 'auto' ? '自动·' + TIERS[tk].label : TIERS[tk].label}</b></span>`;
+      lastHudMs = performance.now();
+    }
+  };
+  ctx.onTick(() => {
     skyDome.position.copy(ctx.camera.position);
-    hudAccum += dt;
-    if (hudAccum >= 0.5) {
-      hudAccum = 0;
-      if (perfHud && !perfHud.hidden) {
-        const fps = window.__APP__ ? Math.round(window.__APP__.fps) : 60;
-        const info = renderer.info.render;
-        const tk = activeTierKey();
-        perfHud.innerHTML =
-          `<span>FPS <b>${fps}</b></span>` +
-          `<span>绘制 <b>${info.calls}</b></span>` +
-          `<span>面片 <b>${(info.triangles / 10000).toFixed(1)}万</b></span>` +
-          `<span>DPR <b>${renderer.getPixelRatio().toFixed(2)}</b></span>` +
-          `<span>档位 <b>${qualityMode === 'auto' ? '自动·' + TIERS[tk].label : TIERS[tk].label}</b></span>`;
-      }
+    if (performance.now() - lastHudMs >= 500) {
+      renderHud();
     }
   });
 
