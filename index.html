@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1928" />
+  <title>冰河纪 · 瑞士阿莱奇冰川—马萨河 3D 河流冰川地貌实景模型</title>
+  <meta name="description" content="基于 Three.js、真实卫星影像与 DEM 高程数据的阿莱奇冰川—马萨河河流冰川地貌五阶段交互模型" />
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js",
+        "three/addons/": "./vendor/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <div id="canvas-wrap" aria-label="3D 地貌画布"></div>
+    <div id="hotspot-layer" aria-label="地貌标注层"></div>
+
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" width="34" height="34"><path d="M3 31 L14 10 L20 19 L27 5 L38 31 Z" fill="none" stroke="#7dd3fc" stroke-width="2.4" stroke-linejoin="round"/><path d="M11 31 C16 25 19 35 25 27 C29 22 33 29 38 24" fill="none" stroke="#5eead4" stroke-width="2.2" stroke-linecap="round"/></svg>
+        </div>
+        <div class="brand-text">
+          <h1>冰河纪 <span class="brand-sub">ALETSCH GLACIER · MASSA</span></h1>
+          <p>瑞士阿莱奇冰川—马萨河流域 · 真实卫星与 DEM 驱动</p>
+        </div>
+      </div>
+
+      <nav class="stage-timeline" aria-label="五阶段演进时间轴">
+        <button class="stage-btn" data-stage="1"><span class="s-num">1</span><span class="s-label">骨架基底</span></button>
+        <button class="stage-btn" data-stage="2"><span class="s-num">2</span><span class="s-label">基础体量</span></button>
+        <button class="stage-btn" data-stage="3"><span class="s-num">3</span><span class="s-label">材质细节</span></button>
+        <button class="stage-btn" data-stage="4"><span class="s-num">4</span><span class="s-label">交互拆解</span></button>
+        <button class="stage-btn" data-stage="5"><span class="s-num">5</span><span class="s-label">光影性能</span></button>
+      </nav>
+
+      <div class="top-actions">
+        <button id="btn-library" class="ui-btn accent-soft" title="查看卫星图、总平面图、VR 素材、元素清单与基础数据表">素材与数据</button>
+        <button id="btn-plan" class="ui-btn" title="打开河流冰川总平面图">总平面图</button>
+        <button id="btn-pano" class="ui-btn accent" title="进入 360° 全景 VR 模式">全景 VR</button>
+        <button id="btn-shot" class="ui-btn icon-only" title="导出当前视角 PNG 截图" aria-label="导出截图"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h3l2-3h6l2 3h3v13H4z"/><circle cx="12" cy="13" r="4"/></svg></button>
+        <button id="btn-guide" class="ui-btn icon-only" title="零建模基础操作指南" aria-label="操作指南">?</button>
+      </div>
+    </header>
+
+    <button id="btn-toggle-panel" class="panel-fab" aria-expanded="true" aria-controls="control-panel">图层与控制</button>
+
+    <aside id="control-panel" class="control-panel" aria-label="模型控制面板">
+      <div class="panel-head">
+        <div>
+          <strong>地貌控制台</strong>
+          <span class="live-pill"><i></i> 实景数据在线就绪</span>
+        </div>
+        <button id="btn-close-panel-mobile" class="ghost-btn" aria-label="收起面板">×</button>
+      </div>
+      <div class="panel-scroll">
+        <section class="panel-section" id="sec-skeleton">
+          <h3 class="sec-title">地貌骨架与地形基底 <span class="stage-tag">阶段一</span></h3>
+          <div id="skeleton-slot"></div>
+        </section>
+
+        <section class="panel-section" id="sec-volume">
+          <h3 class="sec-title">基础几何体量 <span class="stage-tag">阶段二</span></h3>
+          <div id="volume-slot"></div>
+        </section>
+
+        <section class="panel-section" id="sec-detail">
+          <h3 class="sec-title">材质与地貌细节 <span class="stage-tag">阶段三</span></h3>
+          <div id="detail-slot"></div>
+        </section>
+
+        <section class="panel-section" id="sec-explode">
+          <h3 class="sec-title">图层拆解与显隐 <span class="stage-tag">阶段四</span></h3>
+          <div id="layer-list" class="layer-list"></div>
+          <div id="explode-slot"></div>
+        </section>
+
+        <section class="panel-section" id="sec-env">
+          <h3 class="sec-title">水位与冰面变化控制 <span class="stage-tag">阶段四</span></h3>
+          <div id="env-slot"></div>
+        </section>
+
+        <div class="data-credit">
+          卫星影像 © Esri 及其数据提供方 · DEM: Mapzen Terrarium / SRTM · 全景素材: Poly Haven (CC0)
+        </div>
+      </div>
+    </aside>
+
+    <section id="info-card" class="info-card" aria-live="polite"></section>
+
+    <div class="bottom-left-hud">
+      <div class="compass-box" title="N 指向正北（-Z）">
+        <div id="compass-needle" class="compass-needle">▲</div>
+        <span>N</span>
+      </div>
+      <div class="coord-chip">
+        <span id="cursor-coords">46.4040°N · 8.0500°E（悬停/点击探测）</span>
+        <span class="scale-sep">|</span>
+        <span id="exagg-label">垂直比例 1.0×</span>
+      </div>
+    </div>
+
+    <div id="perf-hud" class="perf-hud" hidden></div>
+
+    <div id="stage-banner" class="stage-banner" role="status"></div>
+
+    <div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+    <div id="modal-root" class="modal-root" hidden>
+      <div class="modal-backdrop" data-close-modal="1"></div>
+      <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal-head">
+          <h2 id="modal-title">素材与数据</h2>
+          <button class="ghost-btn close-modal" data-close-modal="1" aria-label="关闭">×</button>
+        </div>
+        <div id="modal-tabs" class="modal-tabs"></div>
+        <div id="modal-body" class="modal-body"></div>
+      </div>
+    </div>
+
+    <div id="pano-overlay" class="pano-overlay" hidden>
+      <div class="pano-bar">
+        <div class="pano-modes">
+          <button id="pano-mode-model" class="ui-btn accent">模型实景 360° 环视</button>
+          <button id="pano-mode-sphere" class="ui-btn">CC0 雪山球幕素材</button>
+        </div>
+        <div class="pano-tools">
+          <button id="pano-autorotate" class="ui-btn">自动旋转：关</button>
+          <button id="pano-gyro" class="ui-btn">陀螺仪</button>
+          <button id="pano-fullscreen" class="ui-btn">全屏</button>
+          <button id="pano-vr-btn" class="ui-btn accent" hidden>进入头显 VR</button>
+          <button id="pano-exit" class="ui-btn danger-soft">退出全景</button>
+        </div>
+      </div>
+      <div class="pano-hint">按住画面拖动即可 360° 环视 · 双指/滚轮在球幕模式下调整视场 · 手机可开启陀螺仪</div>
+    </div>
+
+    <div id="loader" class="loader">
+      <div class="loader-card">
+        <div class="loader-icon">
+          <svg viewBox="0 0 64 64" width="72" height="72"><path d="M6 50 L23 16 L32 29 L44 8 L58 50 Z" fill="none" stroke="#7dd3fc" stroke-width="2.5"/><path d="M14 50 C23 38 29 54 40 41 C46 34 51 43 58 36" fill="none" stroke="#5eead4" stroke-width="2.5"/></svg>
+        </div>
+        <h2>正在构建阿莱奇河流冰川实景模型</h2>
+        <p id="loader-text">解码真实 DEM 高程与卫星纹理…</p>
+        <div class="loader-bar"><div id="loader-fill" style="width:8%"></div></div>
+        <span class="loader-sub">无需任何建模基础 · 五个阶段依次生成</span>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
